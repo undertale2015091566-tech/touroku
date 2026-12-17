@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教員名簿管理（管理者用）</title>
+<style>
+   body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 0 10px; }
+   .card { padding: 20px; border: 1px solid #ccc; border-radius: 8px; background: #f9f9f9; margin-bottom: 20px; }
+   .field { margin-bottom: 15px; }
+   label { display: block; font-size: 0.9em; margin-bottom: 5px; font-weight: bold; }
+   input { width: 100%; padding: 10px; box-sizing: border-box; font-size: 1em; }
+   button { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+   .add-btn { width: 100%; background: #28a745; color: white; font-size: 1em; }
+   .del-btn { background: #dc3545; color: white; padding: 5px 10px; font-size: 0.85em; }
+   ul { list-style: none; padding: 0; }
+   li { padding: 10px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+<h2>教員名簿の登録・削除</h2>
+<div class="card">
+<form id="add-form">
+<div class="field">
+<label for="new-name">新しい教員名</label>
+<input type="text" id="new-name" placeholder="例: 山田" required>
+</div>
+<button type="submit" class="add-btn">名簿に追加する</button>
+</form>
+</div>
+<h3>登録済み教員一覧</h3>
+<ul id="teacher-list">
+<li>読み込み中...</li>
+</ul>
+<script type="module">
+   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+   import { getFirestore, collection, addDoc, deleteDoc, doc, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+   const firebaseConfig = {
+     apiKey: "AIzaSyCHKJyLgmh9BVh_e71944tD_zsRyAQbOUI",
+     authDomain: "teacher-location-83f2c.firebaseapp.com",
+     projectId: "teacher-location-83f2c",
+     storageBucket: "teacher-location-83f2c.firebasestorage.app",
+     messagingSenderId: "756950386306",
+     appId: "1:756950386306:web:d46585238482f32d57969b",
+     measurementId: "G-S36M5HXCC1"
+   };
+   const app = initializeApp(firebaseConfig);
+   const db = getFirestore(app);
+   // 名簿追加
+   document.getElementById('add-form').onsubmit = async (e) => {
+     e.preventDefault();
+     const input = document.getElementById('new-name');
+     let name = input.value.trim();
+     if (!name) return;
+     if (!name.endsWith('先生')) name += '先生';
+     try {
+       await addDoc(collection(db, "teachers"), { name: name });
+       input.value = '';
+     } catch (err) {
+       alert('追加エラー: ' + err.message);
+     }
+   };
+   // 名簿のリアルタイム読み込みと削除機能
+   const q = query(collection(db, "teachers"), orderBy("name"));
+   onSnapshot(q, (snapshot) => {
+     const list = document.getElementById('teacher-list');
+     list.innerHTML = '';
+     if (snapshot.empty) {
+       list.innerHTML = '<li>登録されている教員がいません</li>';
+       return;
+     }
+     snapshot.forEach((docSnap) => {
+       const data = docSnap.data();
+       const li = document.createElement('li');
+       li.innerHTML = `<span>${data.name}</span>`;
+       const delBtn = document.createElement('button');
+       delBtn.className = 'del-btn';
+       delBtn.textContent = '削除';
+       delBtn.onclick = async () => {
+         if (confirm(`${data.name} を名簿から削除しますか？`)) {
+           await deleteDoc(doc(db, "teachers", docSnap.id));
+         }
+       };
+       li.appendChild(delBtn);
+       list.appendChild(li);
+     });
+   });
+</script>
+</body>
+</html>
